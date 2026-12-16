@@ -25,11 +25,27 @@ function resolvedTheme(theme: Theme) {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function applyMotionPreference(motion: MotionSetting) {
-  const systemReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Why animations are off even though Motion is Auto: the phone or browser asks for less motion, or Data Saver is on. */
+type DeviceMotion = "" | "reduce-motion" | "data-saver";
+
+function deviceMotion(): DeviceMotion {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "reduce-motion";
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  document.documentElement.dataset.motion = motion === "reduced" || systemReduced || connection?.saveData ? "reduced" : "auto";
+  return connection?.saveData ? "data-saver" : "";
+}
+
+function applyMotionPreference(motion: MotionSetting): DeviceMotion {
+  const device = deviceMotion();
+  document.documentElement.dataset.motion = motion === "reduced" || device ? "reduced" : "auto";
   document.documentElement.dataset.motionPreference = motion;
+  return device;
+}
+
+function motionNote(motion: MotionSetting, device: DeviceMotion) {
+  if (motion === "reduced") return "Animations are off because Motion is set to Reduced. Choose Auto to see them again.";
+  if (device === "reduce-motion") return "Animations are off because \"reduce motion\" (or \"remove animations\") is turned on in your phone or browser settings. Auto follows that setting.";
+  if (device === "data-saver") return "Animations are off because Data Saver is turned on in your phone or browser. Auto follows that setting.";
+  return "Auto follows your device settings and data-saving preferences.";
 }
 
 /**
@@ -37,7 +53,19 @@ function applyMotionPreference(motion: MotionSetting) {
  * With `draw` (sign up and log in) the line is drawn from the "s" to the "i" once, then the leaf opens.
  */
 export function Wordmark({ size = "nav", draw = false }: { size?: "nav" | "footer" | "panel"; draw?: boolean }) {
-  return <span className={`wordmark wordmark--${size}${draw ? " wordmark--draw" : ""}`} role="img" aria-label="SkinSabi">
+  // The draw-in starts only after the page is ready and on screen. A phone that is still loading the page
+  // can freeze for a second or two, and a CSS animation that started during that time would already be over.
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!draw) return;
+    let frame = 0;
+    const start = () => { frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setPlaying(true)); }); };
+    if (document.visibilityState === "visible") start();
+    const onVisible = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", onVisible); start(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", onVisible); };
+  }, [draw]);
+  return <span className={`wordmark wordmark--${size}${draw ? " wordmark--draw" : ""}${playing ? " wordmark--play" : ""}`} role="img" aria-label="SkinSabi">
     <span className="wordmark__letters" aria-hidden="true">skinsabi</span>
     <svg className="wordmark__swash" viewBox="0 0 272 26" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path className="wordmark__line" pathLength={1} d="M4 15C50 5 92 22 140 11S220 6 254 13" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round"/>
@@ -59,6 +87,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   const [size, setSize] = useState<number>(16);
   const [readingFont, setReadingFont] = useState<ReadingFont>("default");
   const [motion, setMotion] = useState<MotionSetting>("auto");
+  const [device, setDevice] = useState<DeviceMotion>("");
   const [displayOpen, setDisplayOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const displayDialog = useRef<HTMLDialogElement>(null);
@@ -85,7 +114,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = resolvedTheme(nextTheme);
     document.documentElement.style.colorScheme = resolvedTheme(nextTheme);
     document.documentElement.dataset.font = nextFont;
-    applyMotionPreference(nextMotion);
+    setDevice(applyMotionPreference(nextMotion));
   }, []);
 
   useEffect(() => {
@@ -95,14 +124,14 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
         document.documentElement.dataset.theme = resolvedTheme("auto");
         document.documentElement.style.colorScheme = resolvedTheme("auto");
       }
-      applyMotionPreference(motion);
+      setDevice(applyMotionPreference(motion));
     };
     media.addEventListener("change", updateSystemPreferences);
     const connection = (navigator as Navigator & { connection?: EventTarget }).connection;
-    connection?.addEventListener("change", updateSystemPreferences);
+    connection?.addEventListener?.("change", updateSystemPreferences);
     return () => {
       media.removeEventListener("change", updateSystemPreferences);
-      connection?.removeEventListener("change", updateSystemPreferences);
+      connection?.removeEventListener?.("change", updateSystemPreferences);
     };
   }, [theme, motion]);
 
@@ -145,7 +174,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   function changeMotion(value: MotionSetting) {
     setMotion(value);
     localStorage.setItem("ss-motion", value);
-    applyMotionPreference(value);
+    setDevice(applyMotionPreference(value));
   }
 
   const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
@@ -161,7 +190,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
     <fieldset className="segmented-choice"><legend>Text size</legend><div className="segmented-choice__options">{sizeOptions.map(value => <button key={value} type="button" className="segmented-choice__option" aria-pressed={size === value} aria-label={`${sizeLabels[value]} text size`} onClick={() => changeSize(String(value))}>{sizeLabels[value]}</button>)}</div></fieldset>
     <SegmentedChoice label="Reading font" value={readingFont} onChange={changeFont} options={[{ value: "default", label: "Default" }, { value: "easy-read", label: "Easy-read" }]}/>
     <SegmentedChoice label="Motion" value={motion} onChange={changeMotion} options={[{ value: "auto", label: "Auto" }, { value: "reduced", label: "Reduced" }]}/>
-    <p className="display-panel__note">Auto follows your device settings and data-saving preferences.</p>
+    <p className="display-panel__note" data-motion-note={motion === "reduced" ? "chosen" : device || "on"}>{motionNote(motion, device)}</p>
   </>;
 
   return <>

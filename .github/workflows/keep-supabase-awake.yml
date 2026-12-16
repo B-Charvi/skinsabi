@@ -1,21 +1,28 @@
 name: Keep Supabase awake
 
-# Free Supabase projects are paused after about a week without database activity.
-# This asks the database for one row every day so the project stays active.
-# It uses only the public (publishable) key that the website already sends to every visitor's browser.
-# If the project ever gets paused, this job fails and GitHub emails you.
+# Free Supabase projects are paused when they see too little database activity over a week.
+# One request a day was not enough: Supabase still sent a pause warning while this ran daily.
+# So this now runs four times a day and reads five different tables each time (20 real queries a day).
+# GitHub often starts scheduled jobs late or skips one, so spreading the runs out covers that too.
+# It uses only the public (publishable) key that the website already sends to every visitor's browser,
+# and reads only tables that are already public. If the project is ever paused, this job fails and GitHub emails you.
 
 on:
   schedule:
-    - cron: "17 6 * * *" # every day at 06:17 UTC
+    - cron: "17 1,7,13,19 * * *" # four times a day, at 01:17, 07:17, 13:17 and 19:17 UTC
   workflow_dispatch: # lets you press "Run workflow" by hand in the Actions tab
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Read one product from Supabase
+      - name: Read from the database
         run: |
-          curl --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 10 \
-            "https://priamuoqwdprnnniutlc.supabase.co/rest/v1/products?select=id&limit=1" \
-            -H "apikey: sb_publishable_6sbioGrGAKydN57vMkhzZw_83CHBcEh"
+          base="https://priamuoqwdprnnniutlc.supabase.co/rest/v1"
+          key="sb_publishable_6sbioGrGAKydN57vMkhzZw_83CHBcEh"
+          for table in products ingredients product_prices reviews dermatologists; do
+            curl --fail --silent --show-error --max-time 30 --retry 3 --retry-delay 10 \
+              --output /dev/null "$base/$table?select=*&limit=1" \
+              -H "apikey: $key" -H "Prefer: count=exact"
+            echo "$table: ok"
+          done

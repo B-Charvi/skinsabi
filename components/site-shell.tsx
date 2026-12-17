@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenu, useAccountLabels } from "@/components/account-menu";
+import { useDrawIn } from "@/components/use-draw-in";
 import { useAuth } from "@/components/auth-provider";
 import { Icon, SegmentedChoice } from "@/components/ui";
 import { useIsAdmin } from "@/lib/use-is-admin";
@@ -55,31 +56,7 @@ function motionNote(motion: MotionSetting, device: DeviceMotion) {
  * and a slow phone still shows it. Reduced motion (CSS) skips the drawing and shows the finished line.
  */
 export function Wordmark({ size = "nav" }: { size?: "nav" | "footer" | "panel" }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let frame = 0;
-    let seen = false;
-    let done = false;
-    let observer: IntersectionObserver | undefined;
-    const start = () => {
-      if (done || !seen || document.visibilityState !== "visible") return;
-      done = true;
-      document.removeEventListener("visibilitychange", start);
-      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setPlaying(true)); });
-    };
-    document.addEventListener("visibilitychange", start);
-    if (typeof IntersectionObserver === "undefined") { seen = true; start(); }
-    else {
-      observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) { seen = true; observer?.disconnect(); start(); }
-      }, { threshold: 0.6 });
-      observer.observe(el);
-    }
-    return () => { observer?.disconnect(); cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", start); };
-  }, []);
+  const { ref, playing } = useDrawIn<HTMLSpanElement>();
   return <span ref={ref} className={`wordmark wordmark--${size} wordmark--draw${playing ? " wordmark--play" : ""}`} role="img" aria-label="SkinSabi">
     <span className="wordmark__letters" aria-hidden="true">skinsabi</span>
     <svg className="wordmark__swash" viewBox="0 0 272 26" preserveAspectRatio="none" aria-hidden="true" focusable="false">

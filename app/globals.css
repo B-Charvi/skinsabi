@@ -308,6 +308,13 @@ html[data-motion="auto"] .wordmark--play .wordmark__leaf { animation: ss-swash-l
 /* Safety net: if the page never gets ready (a script error), show the finished line after 5 seconds. The footer is left out: it is usually off screen for longer. */
 html[data-motion="auto"] .wordmark--draw:not(.wordmark--play, .wordmark--footer) .wordmark__line { animation: ss-swash-show 0s linear 5s forwards; }
 html[data-motion="auto"] .wordmark--draw:not(.wordmark--play, .wordmark--footer) .wordmark__leaf { animation: ss-swash-show-leaf 0s linear 5s forwards; }
+/* The line under "sabi" in the home headline: same draw-in as the logo, a little later so the headline is read first. */
+html[data-motion="auto"] .hand-underline--draw .hand-underline__line { stroke-dasharray: 1 3; stroke-dashoffset: 1.05; }
+html[data-motion="auto"] .hand-underline--draw .hand-underline__leaf { opacity: 0; transform-box: fill-box; transform-origin: 0 100%; }
+html[data-motion="auto"] .hand-underline--play .hand-underline__line { animation: ss-swash-draw 1.4s cubic-bezier(.45, .05, .25, 1) .45s forwards; }
+html[data-motion="auto"] .hand-underline--play .hand-underline__leaf { animation: ss-swash-leaf .5s ease-out 1.75s forwards; }
+html[data-motion="auto"] .hand-underline--draw:not(.hand-underline--play) .hand-underline__line { animation: ss-swash-show 0s linear 5s forwards; }
+html[data-motion="auto"] .hand-underline--draw:not(.hand-underline--play) .hand-underline__leaf { animation: ss-swash-show-leaf 0s linear 5s forwards; }
 @keyframes ss-swash-show { to { stroke-dashoffset: 0; } }
 @keyframes ss-swash-show-leaf { to { opacity: 1; } }
 @keyframes ss-swash-draw { to { stroke-dashoffset: 0; } }

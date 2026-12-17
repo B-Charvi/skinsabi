@@ -299,12 +299,17 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .wordmark { position: relative; display: inline-block; width: fit-content; justify-self: start; color: var(--color-brand); font-size: 1.6875rem; line-height: 1; white-space: nowrap; }
 .wordmark__letters { display: inline-block; font-family: var(--font-display), Georgia, serif; font-size: 1em; font-weight: 560; font-variation-settings: "SOFT" 100; letter-spacing: -.02778em; }
 .wordmark__swash { position: absolute; left: 0; bottom: -.2em; width: calc(100% + .08em); height: .32em; overflow: visible; color: inherit; }
-/* Sign up and log in: the line is drawn from the "s" to the "i" once, then the leaf opens. Same rules as the other motion: off in Reduced motion. */
+/* Every wordmark: the line is drawn from the "s" to the "i" once, then the leaf opens. Off in Reduced motion (the finished line shows). */
 html[data-motion="auto"] .wordmark--draw .wordmark__line { stroke-dasharray: 1 3; stroke-dashoffset: 1.05; }
 html[data-motion="auto"] .wordmark--draw .wordmark__leaf { opacity: 0; transform-box: fill-box; transform-origin: 0 100%; }
-/* The animation starts when the page adds "wordmark--play" (ready and visible), not while it is still loading. */
+/* The animation starts when the page adds "wordmark--play" (on screen and ready), not while the page is still loading. */
 html[data-motion="auto"] .wordmark--play .wordmark__line { animation: ss-swash-draw 1.4s cubic-bezier(.45, .05, .25, 1) .2s forwards; }
 html[data-motion="auto"] .wordmark--play .wordmark__leaf { animation: ss-swash-leaf .5s ease-out 1.5s forwards; }
+/* Safety net: if the page never gets ready (a script error), show the finished line after 5 seconds. The footer is left out: it is usually off screen for longer. */
+html[data-motion="auto"] .wordmark--draw:not(.wordmark--play, .wordmark--footer) .wordmark__line { animation: ss-swash-show 0s linear 5s forwards; }
+html[data-motion="auto"] .wordmark--draw:not(.wordmark--play, .wordmark--footer) .wordmark__leaf { animation: ss-swash-show-leaf 0s linear 5s forwards; }
+@keyframes ss-swash-show { to { stroke-dashoffset: 0; } }
+@keyframes ss-swash-show-leaf { to { opacity: 1; } }
 @keyframes ss-swash-draw { to { stroke-dashoffset: 0; } }
 @keyframes ss-swash-leaf { from { opacity: 0; transform: scale(.35) rotate(-25deg); } to { opacity: 1; transform: none; } }
 .wordmark--panel { color: var(--color-brand-deep-ink); }

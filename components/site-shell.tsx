@@ -50,22 +50,37 @@ function motionNote(motion: MotionSetting, device: DeviceMotion) {
 
 /**
  * The swash runs under the whole word, from the "s" to the final "i", and ends in a leaf.
- * With `draw` (sign up and log in) the line is drawn from the "s" to the "i" once, then the leaf opens.
+ * Every wordmark (header, menu, footer, sign up, log in) draws its line in once, then the leaf opens.
+ * It starts when the wordmark is on screen and the page is ready, so the footer draws when you reach it
+ * and a slow phone still shows it. Reduced motion (CSS) skips the drawing and shows the finished line.
  */
-export function Wordmark({ size = "nav", draw = false }: { size?: "nav" | "footer" | "panel"; draw?: boolean }) {
-  // The draw-in starts only after the page is ready and on screen. A phone that is still loading the page
-  // can freeze for a second or two, and a CSS animation that started during that time would already be over.
+export function Wordmark({ size = "nav" }: { size?: "nav" | "footer" | "panel" }) {
+  const ref = useRef<HTMLSpanElement>(null);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
-    if (!draw) return;
+    const el = ref.current;
+    if (!el) return;
     let frame = 0;
-    const start = () => { frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setPlaying(true)); }); };
-    if (document.visibilityState === "visible") start();
-    const onVisible = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", onVisible); start(); } };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => { cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", onVisible); };
-  }, [draw]);
-  return <span className={`wordmark wordmark--${size}${draw ? " wordmark--draw" : ""}${playing ? " wordmark--play" : ""}`} role="img" aria-label="SkinSabi">
+    let seen = false;
+    let done = false;
+    let observer: IntersectionObserver | undefined;
+    const start = () => {
+      if (done || !seen || document.visibilityState !== "visible") return;
+      done = true;
+      document.removeEventListener("visibilitychange", start);
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setPlaying(true)); });
+    };
+    document.addEventListener("visibilitychange", start);
+    if (typeof IntersectionObserver === "undefined") { seen = true; start(); }
+    else {
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) { seen = true; observer?.disconnect(); start(); }
+      }, { threshold: 0.6 });
+      observer.observe(el);
+    }
+    return () => { observer?.disconnect(); cancelAnimationFrame(frame); document.removeEventListener("visibilitychange", start); };
+  }, []);
+  return <span ref={ref} className={`wordmark wordmark--${size} wordmark--draw${playing ? " wordmark--play" : ""}`} role="img" aria-label="SkinSabi">
     <span className="wordmark__letters" aria-hidden="true">skinsabi</span>
     <svg className="wordmark__swash" viewBox="0 0 272 26" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path className="wordmark__line" pathLength={1} d="M4 15C50 5 92 22 140 11S220 6 254 13" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round"/>
